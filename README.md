@@ -8,7 +8,7 @@ ASP.NET Core Web API (.NET 10) · React 19 + Vite + TypeScript · PostgreSQL 16 
 
 ## Getting started
 
-Prerequisites: .NET 10 SDK, Node 20+, Docker.
+Prerequisites: .NET 10 SDK, Node 24+, Docker.
 
 Local dev bypasses Auth0 entirely (`DevAuthHandler` / `DevAuthContext`), so no Auth0 tenant is needed to run the app locally.
 

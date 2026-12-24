@@ -12,9 +12,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
 
@@ -25,14 +25,14 @@ jobs:
         run: dotnet test DCF.Tests/DCF.Tests.csproj --collect:"XPlat Code Coverage" --results-directory ./coverage
 
       - name: Upload .NET coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dotnet-coverage
           path: coverage/**/coverage.cobertura.xml
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Install frontend dependencies
         run: npm ci
@@ -62,7 +62,7 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Start Mosquitto
         run: |
@@ -73,11 +73,11 @@ jobs:
             -v ${{ github.workspace }}/scripts/smoke/mosquitto.conf:/mosquitto/config/mosquitto.conf \
             eclipse-mosquitto:2
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
