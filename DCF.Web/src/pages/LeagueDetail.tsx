@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../api/errors';
 import { LeagueScoresTab } from '../components/LeagueScoresTab';
 import { useMqtt } from '../mqtt/useMqtt';
 import { useUser } from '../context/UserContext';
@@ -183,15 +184,15 @@ export function LeagueDetail() {
       await api.joinLeague(league.id, code);
       window.location.reload();
       //navigate(`/leagues/${league.id}`);
-    } catch {
-      setError('Failed to join league. Check your invite code.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to join league.'));
     }
   };
 
   const openDraft = () => {
     if (id) api.openDraft(id)
       .then(() => { navigate(`/leagues/${id}/draft`); })
-      .catch(e => setError(e instanceof Error ? e.message : 'Failed to open draft.'));
+      .catch((err) => setError(getErrorMessage(err, 'Failed to open draft.')));
   };
 
   const copyInviteCode = () => {
@@ -252,8 +253,8 @@ export function LeagueDetail() {
       setLeague(updated);
       setEditing(false);
     }
-    catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'Failed to save');
+    catch (err) {
+      setSaveError(getErrorMessage(err, 'Failed to save'));
     }
     finally {
       setSaving(false);

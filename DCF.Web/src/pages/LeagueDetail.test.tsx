@@ -1,0 +1,99 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UserProvider } from '../context/UserContext';
+import { errorReplies, ok, stubFetch } from '../test/fakeApi';
+import type { Reply } from '../test/fakeApi';
+import { LeagueDetail } from './LeagueDetail';
+
+// The real hook opens a WebSocket to the MQTT broker.
+vi.mock('../mqtt/useMqtt', () => ({ useMqtt: () => null }));
+
+const league = {
+  id: 'l1', name: 'Capture League', isPublic: false, inviteCode: 'PDEY9Q6D', draftStatus: 'NotStarted',
+  draftStartTime: null, corpsPerCaption: 1, draftBudget: 0, commissionerUserId: 'u1',
+  draftableCaptions: ['GeneralEffectCombined', 'VisualCombined', 'MusicCombined'], seasonYear: 2027, seasonId: 's1',
+  members: [], picks: [], maxPlayers: 4, issueMessages: [], pickTimerSeconds: 0,
+};
+
+const commissioner = { ...league, isMember: true, isCommissioner: true, memberCount: 4 };
+const visitor = { ...league, isMember: false, isCommissioner: false, memberCount: 3 };
+
+function renderPage(viewedLeague: typeof commissioner, failing: Record<string, Reply>) {
+  stubFetch({
+    'GET /api/leagues/l1': ok(viewedLeague),
+    'GET /api/leagues/l1/standings': ok([]),
+    'GET /api/seasons/active': ok({ id: 's1', year: 2027, corpsCount: 8 }),
+    ...failing,
+  });
+
+  render(
+    <UserProvider>
+      <MemoryRouter initialEntries={['/leagues/l1']}>
+        <Routes>
+          <Route path="/leagues/:id" element={<LeagueDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </UserProvider>,
+  );
+}
+
+async function click(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name }));
+}
+
+async function joinLeague() {
+  await click('Join League');
+}
+
+async function openDraft() {
+  await click('Open Draft');
+}
+
+async function saveSettings() {
+  await click('Info');
+  await click('Edit');
+  await click('Save');
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('LeagueDetail server errors', () => {
+  it.each([
+    ['the league is full', errorReplies.leagueFull, 'This league is full.'],
+    ['the invite code is wrong', errorReplies.badInviteCode, 'Invalid invite code'],
+    ['the server fails', errorReplies.serverError, 'Failed to join league.'],
+  ])('join: says so when %s', async (_case, reply, message) => {
+    renderPage(visitor, { 'POST /api/leagues/l1/join': reply });
+
+    await joinLeague();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the server explains', errorReplies.tooFewPlayers, 'At least 4 players must join before the draft can open'],
+    ['the reply is empty', errorReplies.forbidden, 'Failed to open draft.'],
+    ['the reply has only a generic title', errorReplies.notFound, 'Failed to open draft.'],
+  ])('open draft: says so when %s', async (_case, reply, message) => {
+    renderPage(commissioner, { 'POST /api/leagues/l1/draft/open': reply });
+
+    await openDraft();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the server explains', errorReplies.settingsRejected, 'corpsPerCaption 1 would require maxPlayers ≤ 8'],
+    ['the reply is empty', errorReplies.forbidden, 'Failed to save'],
+  ])('save settings: says so when %s', async (_case, reply, message) => {
+    renderPage(commissioner, { 'PATCH /api/leagues/l1': reply });
+
+    await saveSettings();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+});

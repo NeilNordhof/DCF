@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../api/errors';
 import { CorpsIcon } from '../components/CorpsIcon';
 import type { Corps, Season } from '../types/api';
 
@@ -70,11 +71,11 @@ export function Admin() {
     if (tab === 'seasons') {
       api.adminGetSeasons()
         .then(data => { if (!cancelled) { setError(null); setSeasons(data); } })
-        .catch(() => { if (!cancelled) setError('Failed to load seasons.'); });
+        .catch((err) => { if (!cancelled) setError(getErrorMessage(err, 'Failed to load seasons.')); });
     } else {
       api.adminGetCorps()
         .then(data => { if (!cancelled) { setError(null); setCorps(data); } })
-        .catch(() => { if (!cancelled) setError('Failed to load corps.'); });
+        .catch((err) => { if (!cancelled) setError(getErrorMessage(err, 'Failed to load corps.')); });
     }
 
     return () => { cancelled = true; };
@@ -94,8 +95,8 @@ export function Admin() {
       setNewStartDate('');
       setNewEndDate('');
       setAddSeasonOpen(false);
-    } catch {
-      setError('Failed to add season.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to add season.'));
     } finally {
       setAddingSeason(false);
     }
@@ -112,8 +113,8 @@ export function Admin() {
       const updated = await api.adminGetCorps();
       setCorps(updated);
       setNewCorpsName('');
-    } catch {
-      setError('Failed to add corps.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to add corps.'));
     } finally {
       setAddingCorps(false);
     }
@@ -129,8 +130,8 @@ export function Admin() {
       const updated = await api.adminGetCorps();
       setCorps(updated);
       setEditingCorpsId(null);
-    } catch {
-      setError('Failed to rename corps.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to rename corps.'));
     } finally {
       setSavingCorpsEdit(false);
     }
@@ -145,8 +146,8 @@ export function Admin() {
       await api.adminDeleteCorps(id);
       const updated = await api.adminGetCorps();
       setCorps(updated);
-    } catch {
-      setError('Cannot delete: corps belongs to a published season.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to delete corps.'));
     } finally {
       setDeletingCorpsId(null);
     }
@@ -169,8 +170,8 @@ export function Admin() {
       await api.adminUploadCorpsIcon(id, file);
       const updated = await api.adminGetCorps();
       setCorps(updated);
-    } catch {
-      setError('Failed to upload icon.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to upload icon.'));
     } finally {
       setUploadingIconId(null);
     }
