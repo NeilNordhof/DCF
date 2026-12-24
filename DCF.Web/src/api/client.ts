@@ -1,5 +1,6 @@
 import type { ActiveSeason, Corps, CreateLeagueRequest, DciRecapResponse, DciScheduleShow, DciScoresShow, DciSeason, DciStandingsEntry, League, MemberScoreBreakdown, PublicLeague, Season, SeasonCorps, SeasonDetail, Show, ShowPrefillResponse, ShowScheduleEntry, Standing, TriggerScrapeResult, UpdateLeagueRequest, UserProfile } from '../types/api';
 import { REMEMBER_TOKEN_STORAGE_KEY } from '../context/authSession';
+import { toApiError } from './errors';
 
 const API_URL = import.meta.env.VITE_API_URL as string;
 
@@ -21,7 +22,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       ...options?.headers,
     },
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -40,7 +41,7 @@ export const api = {
 
     if (res.status === 404) return null;
     if (res.status === 401) throw new AuthExpiredError('Session expired');
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await toApiError(res);
 
     return res.json() as Promise<UserProfile>;
   },
@@ -102,7 +103,7 @@ export const api = {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: form,
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw await toApiError(res);
     return res.json() as Promise<{ iconUrl: string }>;
   },
   adminTriggerScrape: (showId: string) =>

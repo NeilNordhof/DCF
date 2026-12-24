@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import type { CSSProperties, FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../api/errors';
 import type { Corps, SeasonDetail as SeasonDetailType, Show, ShowPrefillScheduleEntry } from '../types/api';
 import { CorpsIcon } from '../components/CorpsIcon';
 import { TimePicker } from '../components/TimePicker';
@@ -133,7 +134,7 @@ export function SeasonDetail() {
           Object.entries(s.corpsSortOrders ?? {}).map(([corpsId, order]) => [corpsId, String(order)])
         )
       );
-    }).catch(() => { if (!cancelled) setError('Failed to load season.'); });
+    }).catch((err) => { if (!cancelled) setError(getErrorMessage(err, 'Failed to load season.')); });
 
     return () => { cancelled = true; };
   }, [id]);
@@ -159,8 +160,8 @@ export function SeasonDetail() {
 
       setSeason(updated);
       setSelectedCorpsIds(new Set(updated.corpsIds));
-    } catch {
-      setError('Failed to save corps.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to save corps.'));
     } finally {
       setSavingCorps(false);
     }
@@ -187,8 +188,8 @@ export function SeasonDetail() {
           Object.entries(updated.corpsSortOrders ?? {}).map(([corpsId, order]) => [corpsId, String(order)])
         )
       );
-    } catch {
-      setError('Failed to save order.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to save order.'));
     } finally {
       setSavingOrder(false);
     }
@@ -205,8 +206,8 @@ export function SeasonDetail() {
       const updated = await api.adminGetSeason(id);
 
       setSeason(updated);
-    } catch {
-      setError('Failed to publish season.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to publish season.'));
     } finally {
       setPublishing(false);
     }
@@ -255,8 +256,8 @@ export function SeasonDetail() {
 
       setShowSchedule(data.schedule);
       setPrefetched(true);
-    } catch {
-      setPrefetchError('Could not fetch from DCI — fill in manually.');
+    } catch (err) {
+      setPrefetchError(getErrorMessage(err, 'Could not fetch from DCI — fill in manually.'));
     } finally {
       setPrefetching(false);
     }
@@ -310,8 +311,8 @@ export function SeasonDetail() {
       setPrefetchError(null);
       setPrefetched(false);
       setAddShowOpen(false);
-    } catch {
-      setError('Failed to add show.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to add show.'));
     } finally {
       setAddingShow(false);
     }
@@ -329,8 +330,8 @@ export function SeasonDetail() {
 
       setSeason(updated);
       setEditingDates(false);
-    } catch {
-      setError('Failed to update season dates.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to update season dates.'));
     } finally {
       setSavingDates(false);
     }
@@ -400,9 +401,9 @@ export function SeasonDetail() {
         }));
         setEditPrefetched(true);
       }
-    } catch {
+    } catch (err) {
       if (expandedShowIdRef.current === targetShowId) {
-        setEditPrefetchError('Could not fetch from DCI — fill in manually.');
+        setEditPrefetchError(getErrorMessage(err, 'Could not fetch from DCI — fill in manually.'));
       }
     } finally {
       setEditPrefetching(false);
@@ -444,8 +445,8 @@ export function SeasonDetail() {
       setExpandedShowId(null);
       expandedShowIdRef.current = null;
       setEditShow(null);
-    } catch {
-      setError('Failed to save show.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to save show.'));
     } finally {
       setSavingShowEdit(false);
     }
@@ -465,8 +466,8 @@ export function SeasonDetail() {
       setExpandedShowId(null);
       expandedShowIdRef.current = null;
       setEditShow(null);
-    } catch {
-      setError('Failed to delete show.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to delete show.'));
     } finally {
       setDeletingShowId(null);
     }
@@ -487,8 +488,8 @@ export function SeasonDetail() {
       if (expandedShowIdRef.current === showId) {
         setNoScoreReasonInput(reason ?? '');
       }
-    } catch {
-      setError('Failed to update no-score reason.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to update no-score reason.'));
     } finally {
       setSavingNoScoreReason(false);
     }
@@ -1204,9 +1205,9 @@ export function SeasonDetail() {
                                   setTimeout(() => setScrapeResult(null), 3000);
                                 }
                               })
-                              .catch(() => setScrapeResult({
+                              .catch((err) => setScrapeResult({
                                 showId: s.id,
-                                result: { outcome: 'Failed', error: 'Scrape trigger failed — check your connection and try again.' },
+                                result: { outcome: 'Failed', error: getErrorMessage(err, 'Scrape trigger failed — check your connection and try again.') },
                               }))
                               .finally(() => setTriggeringScrapeId(null));
                           }}
