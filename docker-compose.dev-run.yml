@@ -1,0 +1,14 @@
+# Laid over docker-compose.yml to try a branch on this PC. The web runs under Vite's dev server, so it
+# offers the dev user picker instead of the Auth0 sign-in. Production uses docker-compose.prod.yml.
+services:
+  api:
+    image: dcf-api-devrun
+    volumes:
+      - ${DEVRUN_SOURCE:-.}/DCF.Api/uploads:/app/uploads
+  web:
+    image: dcf-web-devrun
+    build:
+      dockerfile: Dockerfile.dev
+    environment:
+      - VITE_API_URL=http://localhost:5000
+      - VITE_MQTT_URL=ws://localhost:9001
