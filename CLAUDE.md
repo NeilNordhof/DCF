@@ -102,4 +102,4 @@ Two scraper tasks share a typed `IHtmlFetcher`/`HttpHtmlFetcher` HttpClient (bro
 
 Production (`docker-compose.prod.yml`, live at drumcorpsfantasy.net) adds an `nginx` reverse proxy (`nginx/nginx.prod.conf`) terminating TLS with Cloudflare origin certs in front of `api`/`web`, and points `Email__Host` at Resend's SMTP relay instead of Mailpit.
 
-Pull requests go into `dev`, which deploys nothing; a release is a pull request from `dev` into `master`. To run a branch on a PC, lay `docker-compose.dev-run.yml` over `docker-compose.yml`: it serves the web through Vite's dev server, with the dev user picker instead of Auth0.
+Pull requests go into `dev`, which deploys nothing; a release is a pull request from `dev` into `master`. To run a branch on a PC, lay `docker-compose.dev-run.yml` over `docker-compose.yml`: it serves the web through Vite's dev server, with the dev user picker instead of Auth0. Start it with `up --build`, or it reuses whatever was built last. Merge a release, and the pull request that brings `master` back into `dev`, with **Create a merge commit**.
