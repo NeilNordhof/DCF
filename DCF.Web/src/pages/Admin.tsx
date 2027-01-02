@@ -105,6 +105,13 @@ export function Admin() {
   const addCorps = async (e: FormEvent) => {
     e.preventDefault();
     if (addingCorps) return;
+
+    if (!newCorpsName.trim()) {
+      setError('Corps name cannot be blank.');
+
+      return;
+    }
+
     setAddingCorps(true);
     setError(null);
 
@@ -121,7 +128,8 @@ export function Admin() {
   };
 
   const saveCorpsRename = async (id: string) => {
-    if (savingCorpsEdit) return;
+    // Enter in the input reaches this even while the Save button is disabled.
+    if (savingCorpsEdit || !editingCorpsName.trim()) return;
     setSavingCorpsEdit(true);
     setError(null);
 
@@ -296,7 +304,7 @@ export function Admin() {
                       <button
                         onClick={() => saveCorpsRename(c.id)}
                         disabled={savingCorpsEdit || !editingCorpsName.trim()}
-                        style={savingCorpsEdit ? disabledBtn : primaryBtn}
+                        style={savingCorpsEdit || !editingCorpsName.trim() ? disabledBtn : primaryBtn}
                       >
                         Save
                       </button>

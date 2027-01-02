@@ -77,3 +77,8 @@ export function stubFetch(routes: Record<string, Reply>) {
     return toResponse(routes[route] ?? unexpected);
   }));
 }
+
+/** The calls to the stubbed fetch that used the method, for tests of what a page must not send. */
+export function requestsSent(method: string) {
+  return vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === method);
+}

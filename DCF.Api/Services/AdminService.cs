@@ -21,6 +21,7 @@ public record ShowSummary(
 public record ShowBrief(Guid Id, string Name);
 
 public class AlreadyExistsException(string message) : Exception(message);
+public class InvalidRequestException(string message) : Exception(message);
 
 public class AdminService(
     DcfDbContext db,
@@ -120,6 +121,8 @@ public class AdminService(
 
     public async Task<CorpsSummary> CreateCorpsAsync(string name)
     {
+        name = TrimRequiredName(name, "Corps");
+
         var corps = new CorpsEntity { Id = Guid.NewGuid(), Name = name };
 
         await ThrowIfCorpsNameTakenAsync(name, corps.Id);
@@ -174,18 +177,9 @@ public class AdminService(
         bool isExhibition, string? location, double? latitude, double? longitude,
         List<Guid> corpsIds, List<ShowScheduleEntryRequest> schedule)
     {
-        var season = await db.Seasons.FindAsync(seasonId)
-            ?? throw new InvalidOperationException("Season not found.");
+        name = TrimRequiredName(name, "Show");
 
-        if (date < season.StartDate || date > season.EndDate)
-        {
-            throw new InvalidOperationException($"Show date must be within the season range ({season.StartDate}–{season.EndDate}).");
-        }
-
-        if (date < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-10)))
-        {
-            throw new InvalidOperationException("Show date cannot be in the past.");
-        }
+        await ThrowIfShowDateNotAllowedAsync(seasonId, date);
 
         var show = new ShowEntity
         {
@@ -230,6 +224,8 @@ public class AdminService(
         bool isExhibition, string? location, double? latitude, double? longitude,
         List<Guid> corpsIds, List<ShowScheduleEntryRequest> schedule)
     {
+        name = TrimRequiredName(name, "Show");
+
         var show = await db.Shows.FindAsync(id);
 
         if (show is null)
@@ -240,6 +236,12 @@ public class AdminService(
         if (show.ScrapeStatus == ScrapeStatus.Succeeded)
         {
             return false;
+        }
+
+        // Only a new date is checked, so that a past show stays editable: its recap URL may need fixing.
+        if (date != show.Date)
+        {
+            await ThrowIfShowDateNotAllowedAsync(show.SeasonId, date);
         }
 
         show.Name = name;
@@ -322,6 +324,8 @@ public class AdminService(
 
     public async Task<CorpsSummary?> RenameCorpsAsync(Guid id, string name)
     {
+        name = TrimRequiredName(name, "Corps");
+
         var corps = await db.Corps.FindAsync(id);
 
         if (corps is null)
@@ -535,12 +539,13 @@ public class AdminService(
     }
 
     // Ignores case, unlike the unique index: the recap scraper looks corps up by name ignoring case,
-    // and every scrape fails if two names differ only in that.
+    // and every scrape fails if two names differ only in that. Spaces around a stored name are
+    // ignored too, since names saved before they were trimmed can still have them.
     private async Task ThrowIfCorpsNameTakenAsync(string name, Guid corpsId)
     {
         var takenName = await db.Corps
-            .Where(c => c.Id != corpsId && c.Name.ToLower() == name.ToLower())
-            .Select(c => c.Name)
+            .Where(c => c.Id != corpsId && c.Name.Trim().ToLower() == name.ToLower())
+            .Select(c => c.Name.Trim())
             .FirstOrDefaultAsync();
 
         if (takenName is not null)
@@ -563,6 +568,35 @@ public class AdminService(
 
             throw;
         }
+    }
+
+    // The one date rule for a new show and for a show that is moved.
+    private async Task ThrowIfShowDateNotAllowedAsync(Guid seasonId, DateOnly date)
+    {
+        var season = await db.Seasons.FindAsync(seasonId)
+            ?? throw new InvalidRequestException("Season not found.");
+
+        if (date < season.StartDate || date > season.EndDate)
+        {
+            throw new InvalidRequestException($"Show date must be within the season range ({season.StartDate}–{season.EndDate}).");
+        }
+
+        if (date < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-10)))
+        {
+            throw new InvalidRequestException("Show date cannot be in the past.");
+        }
+    }
+
+    private static string TrimRequiredName(string name, string kind)
+    {
+        var trimmedName = name.Trim();
+
+        if (trimmedName.Length == 0)
+        {
+            throw new InvalidRequestException($"{kind} name cannot be blank.");
+        }
+
+        return trimmedName;
     }
 
     private static string Slugify(string name)
