@@ -6,21 +6,21 @@ type UnsubscribeStatus = 'loading' | 'success' | 'error';
 
 export function Unsubscribe() {
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState<UnsubscribeStatus>('loading');
+  const token = searchParams.get('token');
+  const [answer, setAnswer] = useState<Exclude<UnsubscribeStatus, 'loading'>>();
+
+  // A link without a token has nothing to ask the server, so it has failed already.
+  const status: UnsubscribeStatus = token ? answer ?? 'loading' : 'error';
 
   useEffect(() => {
-    const token = searchParams.get('token');
-
     if (!token) {
-      setStatus('error');
-
       return;
     }
 
     api.unsubscribe(token)
-      .then(() => setStatus('success'))
-      .catch(() => setStatus('error'));
-  }, [searchParams]);
+      .then(() => setAnswer('success'))
+      .catch(() => setAnswer('error'));
+  }, [token]);
 
   return (
     <div style={{

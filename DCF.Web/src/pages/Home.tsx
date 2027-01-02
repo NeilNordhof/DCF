@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { DEV_USERS } from '../context/DevAuthContext';
+import type { AuthValue } from '../context/AuthContext';
+import { DEV_USERS } from '../context/devUsers';
 import { useUser } from '../context/UserContext';
 
 type Panel = 'signin' | 'loading' | 'onboarding';
@@ -12,9 +13,17 @@ export function Home() {
   const { setUser } = useUser();
   const navigate = useNavigate();
   const [panel, setPanel] = useState<Panel>('signin');
+  const [signedInUser, setSignedInUser] = useState<AuthValue['user']>();
   const [displayName, setDisplayName] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // A new sign-in shows as loading in the render that first sees it, not in an effect after it.
+  // The first effect below would otherwise open the Auth0 widget in a panel about to be replaced.
+  if (isAuthenticated && user !== signedInUser) {
+    setSignedInUser(user);
+    setPanel('loading');
+  }
 
   useEffect(() => {
     if (panel === 'signin' && !devLogin) {
@@ -24,8 +33,6 @@ export function Home() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-
-    setPanel('loading');
 
     api.getUser().then((profile) => {
       if (profile) {

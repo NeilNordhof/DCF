@@ -123,7 +123,7 @@ export function LeagueDetail() {
     if (id) {
       api.getLeague(id, code).then(setLeague).catch(() => setError('Failed to load league.'));
     }
-  }, [id]);
+  }, [id, code]);
 
   useEffect(() => {
     api.getActiveSeason().then(s => setSeasonCorpsCount(s.corpsCount)).catch(() => {});
@@ -210,7 +210,10 @@ export function LeagueDetail() {
       const result = await api.refreshInviteCode(id!);
       setLeague(prev => prev ? { ...prev, inviteCode: result.inviteCode } : prev);
     }
-    catch {}
+    catch (err) {
+      // The old code stays on screen and the button is ready for another try.
+      console.error('Failed to refresh the invite code:', err);
+    }
     finally {
       setRefreshingCode(false);
     }

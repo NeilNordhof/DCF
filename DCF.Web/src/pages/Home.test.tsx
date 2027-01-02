@@ -228,6 +228,18 @@ describe('Home with the Auth0 sign-in', () => {
     expect(lock.show).not.toHaveBeenCalled();
   });
 
+  // Lock ignores show() once it has been shown, and stays bound to the element it first drew into.
+  it('does not open the widget for a signed-in visitor who comes back to the home page', async () => {
+    storeSession();
+    stubFetch({ 'GET /api/auth/me': ok(profile) });
+    const router = renderApp('/elsewhere');
+
+    await act(() => router.navigate('/'));
+
+    expect(await screen.findByText('Leagues page')).toBeInTheDocument();
+    expect(lock.show).not.toHaveBeenCalled();
+  });
+
   it('opens the widget again when the lookup fails', async () => {
     stubFetch({ 'GET /api/auth/me': errorReplies.serverError, 'POST /api/auth/remember-me': ok({ token: 'remember-1' }) });
     renderApp();
