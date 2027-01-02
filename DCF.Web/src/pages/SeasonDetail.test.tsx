@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { errorReplies, ok, stubFetch } from '../test/fakeApi';
+import { errorReplies, ok, requestsSent, stubFetch } from '../test/fakeApi';
 import type { Reply } from '../test/fakeApi';
 import { SeasonDetail } from './SeasonDetail';
 
@@ -46,19 +46,19 @@ async function click(name: string | RegExp) {
   await userEvent.click(screen.getByRole('button', { name }));
 }
 
-async function openAddShowForm(): Promise<HTMLFormElement> {
+async function openAddShowForm(name = 'Season Opener'): Promise<HTMLFormElement> {
   await click(/Add Show.*▼/);
 
   const form = screen.getByRole('button', { name: 'Add Show' }).closest('form')!;
   const [nameInput] = within(form).getAllByRole('textbox');
 
-  await userEvent.type(nameInput, 'Season Opener');
+  await userEvent.type(nameInput, name);
 
   return form;
 }
 
-async function submitNewShow() {
-  const form = await openAddShowForm();
+async function submitNewShow(name?: string) {
+  const form = await openAddShowForm(name);
 
   await userEvent.click(within(form).getByRole('checkbox'));
   fireEvent.change(form.querySelector('input[type="date"]')!, { target: { value: '2021-06-15' } });
@@ -237,5 +237,29 @@ describe('SeasonDetail server errors', () => {
     await submitNewShow();
 
     expect(await screen.findByText('Failed to add show.')).toBeInTheDocument();
+  });
+});
+
+describe('SeasonDetail blank show names', () => {
+  it('does not add a show whose name is only spaces', async () => {
+    renderPage({});
+    await screen.findByText('Season 2027');
+
+    await submitNewShow('   ');
+
+    expect(requestsSent('POST')).toHaveLength(0);
+    expect(screen.getByText('Show name cannot be blank.')).toBeInTheDocument();
+  });
+
+  it.each(['', '   '])('does not save a show renamed to "%s"', async (name) => {
+    renderPage({});
+    await screen.findByText('Season 2027');
+    await expandShow('Future Show');
+
+    fireEvent.change(screen.getByDisplayValue('Future Show'), { target: { value: name } });
+    await click('Save');
+
+    expect(requestsSent('PUT')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 });

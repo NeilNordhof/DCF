@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { errorReplies, ok, stubFetch } from '../test/fakeApi';
+import { errorReplies, ok, requestsSent, stubFetch } from '../test/fakeApi';
 import type { Reply } from '../test/fakeApi';
 import { Admin } from './Admin';
 
@@ -142,5 +142,32 @@ describe('Admin server errors', () => {
     await act();
 
     expect(await screen.findByText(fallback)).toBeInTheDocument();
+  });
+});
+
+describe('Admin blank corps names', () => {
+  it('does not add a corps whose name is only spaces', async () => {
+    renderPage({});
+    await openCorpsTab();
+
+    await userEvent.type(screen.getByPlaceholderText('Corps name'), '   ');
+    await click('Add Corps');
+
+    expect(requestsSent('POST')).toHaveLength(0);
+    expect(screen.getByText('Corps name cannot be blank.')).toBeInTheDocument();
+  });
+
+  it.each(['', '   '])('does not rename a corps to "%s" when Enter is pressed', async (name) => {
+    renderPage({});
+    await openCorpsTab();
+    await click('Rename');
+
+    const input = screen.getByDisplayValue('Corps A');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, `${name}{Enter}`);
+
+    expect(requestsSent('PATCH')).toHaveLength(0);
+    expect(input).toBeInTheDocument();
   });
 });

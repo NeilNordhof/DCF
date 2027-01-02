@@ -266,6 +266,13 @@ export function SeasonDetail() {
   const addShow = async (e: FormEvent) => {
     e.preventDefault();
     if (!id || addingShow) return;
+
+    if (!showName.trim()) {
+      setError('Show name cannot be blank.');
+
+      return;
+    }
+
     if (!isExhibition && showCorpsIds.size === 0) { setError('Select at least one corps.'); return; }
     if (!showScoresTime) { setError('Scores/concludes time is required.'); return; }
     setAddingShow(true);
@@ -933,6 +940,7 @@ export function SeasonDetail() {
             const started = hasStarted(s);
             const statusBadge = getShowStatusBadge(s);
             const scrapeMessage = scrapeResult && scrapeResult.showId === s.id ? getScrapeResultMessage(scrapeResult.result) : null;
+            const saveDisabled = savingShowEdit || !editShow?.name.trim();
 
             return (
               <div key={s.id} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 5, overflow: 'hidden' }}>
@@ -1115,12 +1123,12 @@ export function SeasonDetail() {
                           <button
                             type="button"
                             onClick={() => saveShowEdit(s.id)}
-                            disabled={savingShowEdit}
+                            disabled={saveDisabled}
                             style={{
                               flex: 2, padding: '7px 0', borderRadius: 5, fontSize: 11, fontWeight: 800,
-                              background: savingShowEdit ? 'var(--border)' : 'var(--accent)',
-                              color: savingShowEdit ? 'var(--text-faint)' : 'var(--bg)',
-                              border: 'none', cursor: savingShowEdit ? 'not-allowed' : 'pointer',
+                              background: saveDisabled ? 'var(--border)' : 'var(--accent)',
+                              color: saveDisabled ? 'var(--text-faint)' : 'var(--bg)',
+                              border: 'none', cursor: saveDisabled ? 'not-allowed' : 'pointer',
                             }}
                           >
                             {savingShowEdit ? 'Saving…' : 'Save'}
