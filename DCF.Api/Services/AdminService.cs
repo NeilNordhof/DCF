@@ -20,6 +20,8 @@ public record ShowSummary(
     IEnumerable<Guid> CorpsIds, IEnumerable<ShowScheduleEntryResponse> Schedule);
 public record ShowBrief(Guid Id, string Name);
 
+public class AlreadyExistsException(string message) : Exception(message);
+
 public class AdminService(
     DcfDbContext db,
     ScrapeSchedulerService scrapeScheduler,
@@ -42,6 +44,8 @@ public class AdminService(
 
     public async Task<SeasonSummary> CreateSeasonAsync(int year, DateOnly startDate, DateOnly endDate)
     {
+        await ThrowIfSeasonExistsAsync(year);
+
         var season = new SeasonEntity
         {
             Id = Guid.NewGuid(),
@@ -52,7 +56,7 @@ public class AdminService(
 
         db.Seasons.Add(season);
 
-        await db.SaveChangesAsync();
+        await SaveUniqueAsync(() => ThrowIfSeasonExistsAsync(year));
 
         seasonStatus.ScheduleSeason(season);
 
@@ -117,9 +121,12 @@ public class AdminService(
     public async Task<CorpsSummary> CreateCorpsAsync(string name)
     {
         var corps = new CorpsEntity { Id = Guid.NewGuid(), Name = name };
+
+        await ThrowIfCorpsNameTakenAsync(name, corps.Id);
+
         db.Corps.Add(corps);
 
-        await db.SaveChangesAsync();
+        await SaveUniqueAsync(() => ThrowIfCorpsNameTakenAsync(name, corps.Id));
 
         return new CorpsSummary(corps.Id, corps.Name, null);
     }
@@ -322,9 +329,15 @@ public class AdminService(
             return null;
         }
 
-        corps.Name = name;
+        // Saving the name it already has changes nothing, so there is nothing to clash with.
+        if (corps.Name != name)
+        {
+            await ThrowIfCorpsNameTakenAsync(name, id);
 
-        await db.SaveChangesAsync();
+            corps.Name = name;
+
+            await SaveUniqueAsync(() => ThrowIfCorpsNameTakenAsync(name, id));
+        }
 
         return new CorpsSummary(corps.Id, corps.Name, corps.IconPath != null ? $"/uploads/{corps.IconPath}" : null);
     }
@@ -511,6 +524,45 @@ public class AdminService(
             corpsIds,
             scheduleEntries,
             prefillData.Date);
+    }
+
+    private async Task ThrowIfSeasonExistsAsync(int year)
+    {
+        if (await db.Seasons.AnyAsync(s => s.Year == year))
+        {
+            throw new AlreadyExistsException($"Season {year} already exists.");
+        }
+    }
+
+    // Ignores case, unlike the unique index: the recap scraper looks corps up by name ignoring case,
+    // and every scrape fails if two names differ only in that.
+    private async Task ThrowIfCorpsNameTakenAsync(string name, Guid corpsId)
+    {
+        var takenName = await db.Corps
+            .Where(c => c.Id != corpsId && c.Name.ToLower() == name.ToLower())
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync();
+
+        if (takenName is not null)
+        {
+            throw new AlreadyExistsException($"A corps named {takenName} already exists.");
+        }
+    }
+
+    // Another request can save the same value between the check and this save, which only the unique
+    // index catches. Checking again tells that apart from any other failure.
+    private async Task SaveUniqueAsync(Func<Task> throwIfTaken)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await throwIfTaken();
+
+            throw;
+        }
     }
 
     private static string Slugify(string name)
