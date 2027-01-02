@@ -38,8 +38,16 @@ jobs:
         run: npm ci
         working-directory: DCF.Web
 
+      - name: Lint frontend
+        run: npm run lint
+        working-directory: DCF.Web
+
       - name: Run frontend tests
         run: npm test
+        working-directory: DCF.Web
+
+      - name: Build frontend
+        run: npm run build
         working-directory: DCF.Web
 
   smoke:
