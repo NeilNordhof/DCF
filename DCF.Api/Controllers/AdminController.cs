@@ -56,7 +56,16 @@ public class AdminController(IAdminService adminService, IWebHostEnvironment env
             return Forbid();
         }
 
-        return Ok(await adminService.CreateSeasonAsync(req.Year, req.StartDate, req.EndDate));
+        try
+        {
+            var result = await adminService.CreateSeasonAsync(req.Year, req.StartDate, req.EndDate);
+
+            return Ok(result);
+        }
+        catch (AlreadyExistsException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     [HttpPost("seasons/{id}/publish")]
@@ -104,7 +113,20 @@ public class AdminController(IAdminService adminService, IWebHostEnvironment env
             return Forbid();
         }
 
-        return Ok(await adminService.CreateCorpsAsync(req.Name));
+        try
+        {
+            var result = await adminService.CreateCorpsAsync(req.Name);
+
+            return Ok(result);
+        }
+        catch (InvalidRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (AlreadyExistsException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     [HttpPatch("corps/{id}")]
@@ -115,14 +137,25 @@ public class AdminController(IAdminService adminService, IWebHostEnvironment env
             return Forbid();
         }
 
-        var result = await adminService.RenameCorpsAsync(id, req.Name);
-
-        if (result is null)
+        try
         {
-            return NotFound();
-        }
+            var result = await adminService.RenameCorpsAsync(id, req.Name);
 
-        return Ok(result);
+            if (result is null)
+            {
+                return NotFound();
+            }
+
+            return Ok(result);
+        }
+        catch (InvalidRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (AlreadyExistsException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     [HttpDelete("corps/{id}")]
@@ -275,7 +308,7 @@ public class AdminController(IAdminService adminService, IWebHostEnvironment env
 
             return Ok(result);
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidRequestException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -289,10 +322,19 @@ public class AdminController(IAdminService adminService, IWebHostEnvironment env
             return Forbid();
         }
 
-        return await adminService.UpdateShowAsync(
-            id, req.Name, req.Url, req.Date, req.StartTime, req.ScoresAnnouncedTime,
-            req.Timezone, req.IsExhibition, req.Location, req.Latitude, req.Longitude,
-            req.CorpsIds, req.Schedule) ? NoContent() : NotFound();
+        try
+        {
+            var found = await adminService.UpdateShowAsync(
+                id, req.Name, req.Url, req.Date, req.StartTime, req.ScoresAnnouncedTime,
+                req.Timezone, req.IsExhibition, req.Location, req.Latitude, req.Longitude,
+                req.CorpsIds, req.Schedule);
+
+            return found ? NoContent() : NotFound();
+        }
+        catch (InvalidRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 
     [HttpPatch("shows/{id}/no-score-reason")]

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UserProvider } from '../context/UserContext';
 import { errorReplies, ok, stubFetch } from '../test/fakeApi';
@@ -20,23 +20,30 @@ const league = {
 const commissioner = { ...league, isMember: true, isCommissioner: true, memberCount: 4 };
 const visitor = { ...league, isMember: false, isCommissioner: false, memberCount: 3 };
 
-function renderPage(viewedLeague: typeof commissioner, failing: Record<string, Reply>) {
+function renderPage(viewedLeague: typeof commissioner, replies: Record<string, Reply>, address = '/leagues/l1') {
   stubFetch({
     'GET /api/leagues/l1': ok(viewedLeague),
     'GET /api/leagues/l1/standings': ok([]),
     'GET /api/seasons/active': ok({ id: 's1', year: 2027, corpsCount: 8 }),
-    ...failing,
+    ...replies,
   });
+
+  const router = createMemoryRouter(
+    [{ path: '/leagues/:id', element: <LeagueDetail /> }],
+    { initialEntries: [address] },
+  );
 
   render(
     <UserProvider>
-      <MemoryRouter initialEntries={['/leagues/l1']}>
-        <Routes>
-          <Route path="/leagues/:id" element={<LeagueDetail />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </UserProvider>,
   );
+
+  return router;
+}
+
+function requestedUrls() {
+  return vi.mocked(fetch).mock.calls.map(([url]) => String(url));
 }
 
 async function click(name: string) {
@@ -95,5 +102,35 @@ describe('LeagueDetail server errors', () => {
     await saveSettings();
 
     expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+});
+
+describe('LeagueDetail invite codes', () => {
+  it('asks for the league with the invite code in the address', async () => {
+    renderPage(visitor, {}, '/leagues/l1?code=JOIN1234');
+
+    expect(await screen.findByRole('button', { name: 'Join League' })).toBeInTheDocument();
+    expect(requestedUrls()).toContainEqual(expect.stringMatching(/\/api\/leagues\/l1\?code=JOIN1234$/));
+  });
+
+  it('shows the new invite code after a refresh', async () => {
+    renderPage(commissioner, { 'POST /api/leagues/l1/invite/refresh': ok({ inviteCode: 'NEWCODE1' }) });
+    await click('Info');
+
+    await click('Refresh');
+
+    expect(await screen.findByText('NEWCODE1')).toBeInTheDocument();
+    expect(screen.queryByText('PDEY9Q6D')).not.toBeInTheDocument();
+  });
+
+  it('leaves the invite code as it was, and lets it be tried again, when a refresh fails', async () => {
+    renderPage(commissioner, { 'POST /api/leagues/l1/invite/refresh': errorReplies.serverError });
+    await click('Info');
+
+    await click('Refresh');
+
+    expect(await screen.findByRole('button', { name: 'Refresh' })).toBeEnabled();
+    expect(screen.getByText('PDEY9Q6D')).toBeInTheDocument();
+    expect(screen.queryByText(/failed|unexpected/i)).not.toBeInTheDocument();
   });
 });
