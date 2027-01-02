@@ -96,8 +96,10 @@ Two scraper tasks share a typed `IHtmlFetcher`/`HttpHtmlFetcher` HttpClient (bro
 
 ## CI/CD & Deployment
 
-`.github/workflows/ci.yml` runs on every push/PR to `master`: a `tests` job (.NET tests with coverlet coverage, then `npm test`) gates a `smoke` job that boots real Postgres + Mosquitto services, runs the API, and drives `scripts/smoke/smoke_test.py` — an end-to-end HTTP/DB/MQTT check — against it.
+`.github/workflows/ci.yml` runs on every push and pull request to `master` and to `dev`: a `tests` job (.NET tests with coverlet coverage, then `npm test`) gates a `smoke` job that boots real Postgres + Mosquitto services, runs the API, and drives `scripts/smoke/smoke_test.py` — an end-to-end HTTP/DB/MQTT check — against it.
 
-`.github/workflows/deploy.yml` fires after a successful CI run on `master` (or manual dispatch): builds and pushes `DCF.Api`/`DCF.Web` images to GHCR, then SSHes into the production VPS to `git pull` and `docker compose -f docker-compose.prod.yml up -d`.
+`.github/workflows/deploy.yml` deploys only from `master`: after a successful CI run on `master` that was not for a pull request, or by manual dispatch from `master`. It builds and pushes `DCF.Api`/`DCF.Web` images to GHCR, then SSHes into the production VPS to `git pull` and `docker compose -f docker-compose.prod.yml up -d`.
 
 Production (`docker-compose.prod.yml`, live at drumcorpsfantasy.net) adds an `nginx` reverse proxy (`nginx/nginx.prod.conf`) terminating TLS with Cloudflare origin certs in front of `api`/`web`, and points `Email__Host` at Resend's SMTP relay instead of Mailpit.
+
+Pull requests go into `dev`, which deploys nothing; a release is a pull request into `master` from a `release/<date>` branch cut from `dev`, never from `dev` itself. To run a branch on a PC, lay `docker-compose.dev-run.yml` over `docker-compose.yml`: it serves the web through Vite's dev server, with the dev user picker instead of Auth0. Start it with `up --build`, or it reuses whatever was built last. Merge a release, and the pull request that brings `master` back into `dev`, with **Create a merge commit**. `Closes #N` goes only in the description of a pull request into `dev`, never in a title, a commit message or a pull request into `master`: there it would close the issue before it has been checked in production.

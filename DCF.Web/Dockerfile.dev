@@ -1,0 +1,8 @@
+# The web under Vite's dev server, for trying a branch locally. Production uses Dockerfile.
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+EXPOSE 80
+CMD ["npm", "run", "dev", "--", "--port", "80", "--strictPort"]
