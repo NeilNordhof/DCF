@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -80,11 +80,16 @@ export function DraftRoom() {
     return () => clearInterval(timer);
   }, [draftState?.status, league?.draftStatus, draftState?.pickDeadline]);
 
-  // Scroll current drafter into view in the Draft Order panel on each pick
-  useEffect(() => {
+  // Scroll current drafter into view in the Draft Order panel on each pick. An effect event reads
+  // the open tab, so that switching tabs does not count as a pick.
+  const scrollToCurrentDrafter = useEffectEvent(() => {
     if (activeTab === 'order') {
       currentDrafterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
+  });
+
+  useEffect(() => {
+    scrollToCurrentDrafter();
   }, [draftState?.currentPickNumber]);
 
   if (error) return <div style={{ padding: 16, color: 'var(--text)' }}>{error}</div>;

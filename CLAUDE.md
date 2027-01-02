@@ -96,7 +96,7 @@ Two scraper tasks share a typed `IHtmlFetcher`/`HttpHtmlFetcher` HttpClient (bro
 
 ## CI/CD & Deployment
 
-`.github/workflows/ci.yml` runs on every push and pull request to `master` and to `dev`: a `tests` job (.NET tests with coverlet coverage, then `npm test`) gates a `smoke` job that boots real Postgres + Mosquitto services, runs the API, and drives `scripts/smoke/smoke_test.py` — an end-to-end HTTP/DB/MQTT check — against it.
+`.github/workflows/ci.yml` runs on every push and pull request to `master` and to `dev`: a `tests` job (.NET tests with coverlet coverage, then `npm run lint`, `npm test` and `npm run build` in `DCF.Web`) gates a `smoke` job that boots real Postgres + Mosquitto services, runs the API, and drives `scripts/smoke/smoke_test.py` — an end-to-end HTTP/DB/MQTT check — against it.
 
 `.github/workflows/deploy.yml` deploys only from `master`: after a successful CI run on `master` that was not for a pull request, or by manual dispatch from `master`. It builds and pushes `DCF.Api`/`DCF.Web` images to GHCR, then SSHes into the production VPS to `git pull` and `docker compose -f docker-compose.prod.yml up -d`.
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 
 interface TimePickerProps {
@@ -43,19 +43,28 @@ export function TimePicker({ value, onChange, required = false, style }: TimePic
   const [typedHour, setTypedHour] = useState('');
   const [typedMinute, setTypedMinute] = useState('');
   const [focusedField, setFocusedField] = useState<'hour' | 'minute' | null>(null);
+  const [syncedValue, setSyncedValue] = useState(value);
 
-  useEffect(() => {
-    if (!value) {
-      setIsEmpty(true);
-      return;
-    }
+  // Follow the value prop in the render that sees a new value, not in an effect after it, so the
+  // old time is never painted in between.
+  if (value !== syncedValue)
+  {
+    setSyncedValue(value);
+
     const parsed = parseValue(value);
-    if (!parsed) return;
-    setHour(parsed.hour);
-    setMinute(parsed.minute);
-    setAmpm(parsed.ampm);
-    setIsEmpty(false);
-  }, [value]);
+
+    if (!value)
+    {
+      setIsEmpty(true);
+    }
+    else if (parsed)
+    {
+      setHour(parsed.hour);
+      setMinute(parsed.minute);
+      setAmpm(parsed.ampm);
+      setIsEmpty(false);
+    }
+  }
 
   function emit(h: number, m: number, ap: 'AM' | 'PM')
   {

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { TimePicker } from './TimePicker';
 
@@ -153,6 +154,74 @@ describe('TimePicker', () => {
 
       expect(hour).toHaveValue('02');
       expect(minute).toHaveValue('00');
+    });
+
+    it('shows -- again when the value is cleared from outside', () => {
+      const { rerender } = render(<TimePicker value="09:30" onChange={vi.fn()} />);
+
+      rerender(<TimePicker value="" onChange={vi.fn()} />);
+
+      const { hour, minute } = getInputs();
+
+      expect(hour).toHaveValue('--');
+      expect(minute).toHaveValue('--');
+      expect(screen.getByRole('combobox')).toBeDisabled();
+    });
+
+    it('shows a time that arrives after it was empty', () => {
+      const { rerender } = render(<TimePicker value="" onChange={vi.fn()} />);
+
+      rerender(<TimePicker value="21:05" onChange={vi.fn()} />);
+
+      const { hour, minute } = getInputs();
+
+      expect(hour).toHaveValue('09');
+      expect(minute).toHaveValue('05');
+      expect(screen.getByRole('combobox')).toHaveValue('PM');
+    });
+
+    it('keeps showing the last time when the new value cannot be read', () => {
+      const { rerender } = render(<TimePicker value="09:30" onChange={vi.fn()} />);
+
+      rerender(<TimePicker value="half past" onChange={vi.fn()} />);
+
+      const { hour, minute } = getInputs();
+
+      expect(hour).toHaveValue('09');
+      expect(minute).toHaveValue('30');
+      expect(screen.getByRole('combobox')).toHaveValue('AM');
+    });
+
+    it('keeps the earlier hour and AM/PM for a minute typed after the value was cleared', async () => {
+      const onChange = vi.fn();
+      const { rerender } = render(<TimePicker value="09:30" onChange={onChange} />);
+      rerender(<TimePicker value="" onChange={onChange} />);
+
+      await userEvent.type(getInputs().minute, '15');
+      await userEvent.tab();
+
+      expect(onChange).toHaveBeenCalledWith('09:15');
+    });
+
+    it('steps on from its own last change when the parent feeds it back', async () => {
+      function ControlledPicker() {
+        const [value, setValue] = useState('09:55');
+
+        return <TimePicker value={value} onChange={setValue} />;
+      }
+
+      render(<ControlledPicker />);
+
+      await userEvent.click(getButtons().minuteUp);
+      await userEvent.click(getButtons().minuteUp);
+
+      expect(getInputs().hour).toHaveValue('10');
+      expect(getInputs().minute).toHaveValue('05');
+
+      await userEvent.click(getButtons().hourDown);
+
+      expect(getInputs().hour).toHaveValue('09');
+      expect(getInputs().minute).toHaveValue('05');
     });
   });
 
